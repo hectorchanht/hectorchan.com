@@ -363,6 +363,11 @@ html, body { overflow-x: clip; }
 .hm-year-label { font-weight: 700; font-size: 1rem; letter-spacing: -.01em; }
 .hm-year-count { color: var(--muted); font-size: .82rem; }
 .hm-year-scroll { margin-top: 0; }
+.activity-years { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+.hm-year-pill { font: 600 .82rem/1 ui-monospace, Menlo, monospace; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; }
+.hm-year-pill:hover { color: var(--text); border-color: var(--faint); }
+.hm-year-pill[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #14100a; }
+.hm-year-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .activity-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 10px; }
 .activity-note { color: var(--muted); font-size: .78rem; }
 .activity-legend { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: .78rem; }
