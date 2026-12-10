@@ -1,0 +1,68 @@
+{
+  "$schema-note": "Props for the shared Dawn chrome on hectorchan.com. Component (one source for every Dawn surface): https://dawnstudio.app/lib/dawn-chrome/v1/dawn-chrome.mjs. Edit props here, then: curl -sO https://dawnstudio.app/lib/dawn-chrome/v1/dawn-chrome.mjs && node dawn-chrome.mjs sync . && rm dawn-chrome.mjs",
+  "site": "hectorchan.com",
+  "brand": {
+    "name": "Hector Chan",
+    "href": "/",
+    "html": "<span class=\"brand\">H<span class=\"accent\">.</span></span>"
+  },
+  "accent": "var(--accent)",
+  "line": "var(--line)",
+  "bg": "rgba(11, 13, 18, 0.82)",
+  "maxWidth": "calc(1020px - 2 * clamp(1.25rem, 4vw, 2.5rem))",
+  "inset": "clamp(1.25rem, 4vw, 2.5rem)",
+  "allowInnerHeaders": true,
+  "header": {
+    "id": "nav",
+    "position": "fixed",
+    "nav": [
+      {
+        "href": "/#studio",
+        "label": "Studio"
+      },
+      {
+        "href": "/#work",
+        "label": "Apps"
+      },
+      {
+        "href": "/#hackathon",
+        "label": "Hackathon"
+      },
+      {
+        "href": "/#about",
+        "label": "About"
+      },
+      {
+        "href": "/blog/",
+        "label": "Blog"
+      },
+      {
+        "href": "/#contact",
+        "label": "Contact"
+      }
+    ]
+  },
+  "footer": {
+    "tagline": "&copy; 2026 Hector &middot; hectorchan.com",
+    "links": [
+      {
+        "href": "/privacy.html",
+        "label": "Privacy"
+      }
+    ]
+  },
+  "adopt": {
+    "header": "<nav class=\"nav\" id=\"nav\"[^>]*>",
+    "footer": "<footer\\b[^>]*>"
+  },
+  "pages": [
+    "index.html",
+    "privacy.html",
+    "404.html",
+    "blog/*.html"
+  ],
+  "previews": {
+    "header": "chrome/header.html",
+    "footer": "chrome/footer.html"
+  }
+}

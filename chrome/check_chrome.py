@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""Fail if any hectorchan.com page's embedded chrome drifts from chrome/."""
-import re, sys, pathlib
-root = pathlib.Path(__file__).parent.parent
-def norm(s): return re.sub(r"\s+", " ", s or "").strip()
-canon_nav = norm((root/"chrome/header.html").read_text(encoding="utf-8"))
-canon_foot = norm((root/"chrome/footer.html").read_text(encoding="utf-8"))
-pages = ["index.html","blog/index.html","privacy.html","404.html"] + \
-        [str(p.relative_to(root)) for p in sorted((root/"blog").glob("*.html")) if p.name != "index.html"]
-bad = 0
-for pg in pages:
-    t = (root/pg).read_text(encoding="utf-8")
-    nav = re.search(r'<nav class="nav" id="nav">.*?</nav>', t, re.S)
-    foot = re.search(r"<footer>.*?</footer>", t, re.S)
-    if not nav or norm(nav.group(0)) != canon_nav: print("NAV DRIFT:", pg); bad = 1
-    if not foot or norm(foot.group(0)) != canon_foot: print("FOOTER DRIFT:", pg); bad = 1
-print("chrome OK" if not bad else "chrome DRIFT FOUND")
-sys.exit(bad)
+"""Fail if any hectorchan.com page's chrome drifts from the shared Dawn chrome.
+
+One source for every Dawn surface: https://dawnstudio.app/lib/dawn-chrome/v1/dawn-chrome.mjs
+(props for this site: /dawn-chrome.json). The current component is fetched on
+every run, so a canon change not yet synced here fails this check.
+"""
+import pathlib, subprocess, sys, tempfile, urllib.request
+root = pathlib.Path(__file__).resolve().parent.parent
+URL = "https://dawnstudio.app/lib/dawn-chrome/v1/dawn-chrome.mjs"
+with tempfile.TemporaryDirectory() as d:
+    f = pathlib.Path(d) / "dawn-chrome.mjs"
+    f.write_bytes(urllib.request.urlopen(urllib.request.Request(URL, headers={"cache-control": "no-cache", "user-agent": "dawn-chrome-check"}), timeout=30).read())
+    r = subprocess.run(["node", str(f), "check", str(root)], capture_output=True, text=True)
+    print(r.stdout + r.stderr, end="")
+    # never a silent pass: the component must have run and said OK
+    sys.exit(r.returncode or (0 if "dawn-chrome: OK" in r.stdout else 1))

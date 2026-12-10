@@ -373,3 +373,6 @@ html, body { overflow-x: clip; }
 .activity-legend { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: .78rem; }
 .activity-legend .hm-cell { flex: none; }
 @media (max-width: 620px) { .activity-card { padding: 20px; } }
+
+/* shared Dawn chrome: the fixed header wraps to two rows on phones — keep the hero clear of it */
+@media (max-width: 640px) { .hero { padding-top: 9rem; } }

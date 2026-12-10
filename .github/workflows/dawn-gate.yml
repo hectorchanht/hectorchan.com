@@ -16,3 +16,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run Dawn Gate check
         run: python3 .github/dawn-gate/check.py .
+      - name: Dawn Chrome check (every page carries the ONE shared Dawn chrome; drift or hand-rolled header/footer fails)
+        run: python3 chrome/check_chrome.py

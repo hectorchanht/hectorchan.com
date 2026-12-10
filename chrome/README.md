@@ -1,15 +1,15 @@
-# Unified chrome — single source
+# Chrome — shared Dawn component
 
-`header.html` (the site nav) and `footer.html` in this folder are the
-CANONICAL chrome for hectorchan.com. Every page of the site embeds a copy of
-these exact blocks:
+The header, footer and chrome CSS on every hectorchan.com page come from the
+ONE shared Dawn chrome component, https://dawnstudio.app/lib/dawn-chrome/v1/dawn-chrome.mjs
+(source: hectorchanht/dawn-studio lib/dawn-chrome/v1). This site keeps only its
+props in `/dawn-chrome.json`. Pages carry generated marker regions
+(`<!--dawn-chrome:header-->` …): never hand-edit them.
 
-- header + footer: index.html, blog/index.html, blog/*.html, privacy.html,
-  404.html
-- EXCLUDED: admin/ (private console) and this chrome/ folder itself.
+    curl -sO https://dawnstudio.app/lib/dawn-chrome/v1/dawn-chrome.mjs
+    node dawn-chrome.mjs sync .     # after editing dawn-chrome.json or a canon change
+    rm dawn-chrome.mjs
+    python3 chrome/check_chrome.py  # CI gate: fails on drift or hand-rolled chrome
 
-Static hosting has no includes, so pages carry embedded copies. When the
-chrome changes: edit the fragment here FIRST, then re-apply it to every page
-above in the same commit. Run `python3 chrome/check_chrome.py` — it diffs the
-embedded nav/footer of every page against these fragments and fails on drift.
-A page whose chrome differs from the fragment is a defect.
+`header.html` / `footer.html` here are generated reference renders (written by
+`sync`, verified by `check`).
