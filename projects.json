@@ -1,0 +1,15 @@
+{
+  "_doc": "Project registry for hectorchan.com (canon: Dawn-App-Playbook §E 'Custom domain is the shown link', conv-559). Every project card on the site has one entry here. A project with its own domain sets customDomain: the card must show and link that domain, never a hectorchan.com subdomain. A project with no domain of its own sets customDomain: null plus noCustomDomain (why) and subdomain (the host it may use) — explicit, never assumed. Checked by lint/check_projects.py (CI: .github/workflows/dawn-gate.yml; live: .github/workflows/projects-live.yml).",
+  "subdomainZone": "hectorchan.com",
+  "projects": [
+    { "slug": "realufo", "name": "realufo.org", "repo": "hectorchanht/realufo", "customDomain": "realufo.org" },
+    { "slug": "moneyrate", "name": "MoneyRate", "repo": "hectorchanht/moneyrate", "customDomain": "moneyrate.lol" },
+    { "slug": "holdr", "name": "Holdr", "repo": "hectorchanht/holdr", "customDomain": "holdr.lol" },
+    { "slug": "clipbin", "name": "ClipBin", "repo": "hectorchanht/clipbin", "customDomain": "clipbin.lol" },
+    { "slug": "pennyvest", "name": "Pennyvest", "repo": "hectorchanht/pennyvest", "customDomain": "pennyvest.space" },
+    { "slug": "watchthenight", "name": "Watch the Night", "customDomain": "watchthenight.com" },
+    { "slug": "globalnewsshorts", "name": "Global News Shorts", "customDomain": "globalnewsshorts.com" },
+    { "slug": "openmusic", "name": "OpenMusic", "repo": "hectorchanht/openmusic", "customDomain": "openmusic.lol" },
+    { "slug": "openq", "name": "OpenQ", "repo": "hectorchanht/openq", "customDomain": null, "subdomain": "openq.hectorchan.com", "noCustomDomain": "OpenQ has no domain of its own (checked 2026-12-18: openq.lol does not resolve); it is served on openq.hectorchan.com and openq.dawnstudio.app." }
+  ]
+}

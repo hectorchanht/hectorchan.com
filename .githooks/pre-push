@@ -4,4 +4,6 @@
 #   git config core.hooksPath .githooks
 # Until that is set once per clone, this file is inert - CI is the backstop.
 root=$(git rev-parse --show-toplevel) || exit 1
-exec python3 "$root/.github/dawn-gate/check.py" "$root"
+python3 "$root/.github/dawn-gate/check.py" "$root" || exit 1
+# Custom domain is the shown link (projects.json, conv-559)
+exec python3 "$root/lint/check_projects.py"

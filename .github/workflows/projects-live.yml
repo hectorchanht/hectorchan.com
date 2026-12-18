@@ -1,0 +1,22 @@
+# Live check of the deployed hectorchan.com: every project card shows its custom
+# domain (or a registered subdomain), and every custom domain answers.
+# Rules: lint/check_projects.py + projects.json (Dawn-App-Playbook §E, conv-559).
+name: projects-live
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  projects-live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for the Cloudflare Pages deploy of this commit (push only)
+        if: github.event_name == 'push'
+        run: sleep 120
+      - name: Live projects check
+        run: python3 lint/check_projects.py --live https://hectorchan.com/

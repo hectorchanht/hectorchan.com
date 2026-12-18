@@ -18,3 +18,5 @@ jobs:
         run: python3 .github/dawn-gate/check.py .
       - name: Dawn Chrome check (every page carries the ONE shared Dawn chrome; drift or hand-rolled header/footer fails)
         run: python3 chrome/check_chrome.py
+      - name: Projects check (custom domain is the shown link — projects.json, conv-559; fixtures must fail when broken)
+        run: python3 lint/test_check_projects.py && python3 lint/check_projects.py
