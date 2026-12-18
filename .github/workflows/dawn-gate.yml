@@ -20,3 +20,5 @@ jobs:
         run: python3 chrome/check_chrome.py
       - name: Projects check (custom domain is the shown link — projects.json, conv-559; fixtures must fail when broken)
         run: python3 lint/test_check_projects.py && python3 lint/check_projects.py
+      - name: Credit check (conv-556 — a first-person build claim credits the AI co-builder; fixtures must fail when broken)
+        run: python3 lint/test_check_credit.py && python3 lint/check_credit.py .
