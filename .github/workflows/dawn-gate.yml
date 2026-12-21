@@ -20,3 +20,5 @@ jobs:
         run: python3 chrome/check_chrome.py
       - name: Projects check (custom domain is the shown link — projects.json, conv-559; fixtures must fail when broken)
         run: python3 lint/test_check_projects.py && python3 lint/check_projects.py
+      - name: Brand icons check (GitHub marks are the Simple Icons path, unchanged — design-lint T31, conv-580; fixtures must fail when broken)
+        run: python3 lint/test_check_brand_icons.py && python3 lint/check_brand_icons.py

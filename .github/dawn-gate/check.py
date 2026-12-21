@@ -13,7 +13,8 @@ import os
 import sys
 
 # Per-repo configuration (baked in when this file was installed).
-EXTRA_ALLOWED_MD = []
+# shared-resources.md: public third-party attribution (Simple Icons, CC0) — the design-lint T31 resource registry; same class as NOTICE.
+EXTRA_ALLOWED_MD = ["shared-resources.md"]
 KEEP_PREFIXES = []
 EXTRA_ALLOWED_DOTDIRS = []
 

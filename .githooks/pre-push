@@ -5,5 +5,7 @@
 # Until that is set once per clone, this file is inert - CI is the backstop.
 root=$(git rev-parse --show-toplevel) || exit 1
 python3 "$root/.github/dawn-gate/check.py" "$root" || exit 1
+# Brand icons are the Simple Icons paths, unchanged (design-lint T31, conv-580)
+python3 "$root/lint/check_brand_icons.py" "$root" || exit 1
 # Custom domain is the shown link (projects.json, conv-559)
 exec python3 "$root/lint/check_projects.py"
