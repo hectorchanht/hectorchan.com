@@ -39,6 +39,31 @@ class DawnGate(unittest.TestCase):
                 self.assertIn(why, out)
 
 
+class NoInternalMarkdownRuling(unittest.TestCase):
+    """Hector's ruling 2026-11-19 (commit 96ec538, AUDIT.md removed): no internal markdown in a Dawn repo tree.
+
+    Recorded here, not in .planning/rulings.md: the ruling itself bans .planning/ from this repo.
+    DawnGate above proves the gate catches a leak; these prove the gate runs and the committed tree obeys it.
+    """
+
+    def test_tracked_tree_is_clean(self):
+        files = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True,
+                               check=True).stdout.split("\0")[:-1]
+        self.assertIn("index.html", files)
+        code, out = gate(*files)
+        self.assertEqual(code, 0, out)
+
+    def test_ci_runs_gate_on_every_push_and_pr(self):
+        yml = (ROOT / ".github" / "workflows" / "dawn-gate.yml").read_text()
+        self.assertRegex(yml, r"(?m)^on:\n  push:\n  pull_request:\n(?! )")  # no branch/path filter
+        self.assertRegex(yml, r"(?m)^        run: python3 \.github/dawn-gate/check\.py \.$")
+        self.assertNotRegex(yml, r"(?m)^\s*(- )?(if|continue-on-error):")
+
+    def test_pre_push_hook_blocks_on_gate(self):
+        hook = (ROOT / ".githooks" / "pre-push").read_text()
+        self.assertRegex(hook, r'(?m)^python3 "\$root/\.github/dawn-gate/check\.py" "\$root" \|\| exit 1$')
+
+
 class ChromeCheck(unittest.TestCase):
     """check_chrome.py exits non-zero unless the component ran AND said OK."""
 
