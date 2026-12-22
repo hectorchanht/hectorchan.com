@@ -4,7 +4,8 @@
 Run: python3 lint/test_check_projects.py   (exit 0 = all fixtures behave)
 Also runs the real repo check once, so a fixture pass with a broken site still fails.
 """
-import copy, pathlib, subprocess, sys, unittest
+import contextlib, copy, io, json, pathlib, subprocess, sys, tempfile, unittest, urllib.error
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import check_projects as cp  # noqa: E402
@@ -85,6 +86,60 @@ class Fixtures(unittest.TestCase):
         r = subprocess.run([sys.executable, str(pathlib.Path(cp.__file__)), ], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("projects: OK", r.stdout)
+
+
+class Main(unittest.TestCase):
+    """main(): exit codes of the repo run and of --live (network stubbed)."""
+
+    def run_main(self, argv, index=GOOD, pages=None, fetch=None):
+        with tempfile.TemporaryDirectory() as t:
+            root = pathlib.Path(t)
+            (root / "projects.json").write_text(json.dumps(REG))
+            (root / "index.html").write_text(index)
+            for name, html in (pages or {}).items():
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text(html)
+            out = io.StringIO()
+            with mock.patch.object(cp, "ROOT", root), mock.patch.object(cp, "fetch", fetch), contextlib.redirect_stdout(out):
+                return cp.main(argv), out.getvalue()
+
+    def live(self, domain, html=GOOD):
+        """--live run; `domain` is the custom domain's status, or the exception it raises."""
+        def fetch(url):
+            if url == "https://hectorchan.com/":
+                return mock.Mock(read=lambda: html.encode())
+            self.assertEqual(url, "https://openmusic.lol/")
+            if isinstance(domain, Exception):
+                raise domain
+            return mock.Mock(status=domain)
+        return self.run_main(["--live", "https://hectorchan.com/"], fetch=fetch)
+
+    def test_repo_run_scans_every_page(self):
+        self.assertEqual(self.run_main([])[0], 0)
+        code, out = self.run_main([], pages={"blog/x.html": '<a href="https://openmusic.hectorchan.com">x</a>'})
+        self.assertEqual(code, 1)
+        self.assertIn("P6 blog/x.html", out)
+
+    def test_bad_usage_exits_2(self):
+        self.assertEqual(self.run_main(["--live"])[0], 2)
+
+    def test_live_ok(self):
+        self.assertEqual(self.live(200)[0], 0)
+
+    def test_live_dead_custom_domain_fails(self):
+        for dead in (urllib.error.HTTPError("https://openmusic.lol/", 503, "down", {}, None), urllib.error.URLError("no dns")):
+            with self.subTest(repr(dead)):
+                code, out = self.live(dead)
+                self.assertEqual(code, 1)
+                self.assertIn("P4 live: openmusic", out)
+
+    def test_live_page_violation_fails(self):
+        self.assertEqual(self.live(200, html=card("OpenMusic", "https://openmusic.lol"))[0], 1)
+
+    def test_live_site_unreachable_exits_2(self):
+        def down(url):
+            raise urllib.error.URLError("down")
+        self.assertEqual(self.run_main(["--live", "https://hectorchan.com/"], fetch=down)[0], 2)
 
 
 if __name__ == "__main__":
