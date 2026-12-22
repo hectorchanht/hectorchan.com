@@ -3,7 +3,7 @@
 
 Run: python3 lint/test_dawn_gate.py   (offline; the chrome component is stubbed, needs node)
 """
-import contextlib, io, pathlib, runpy, subprocess, sys, tempfile, unittest
+import ast, contextlib, io, pathlib, runpy, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -73,6 +73,26 @@ class NoInternalMarkdownRuling(unittest.TestCase):
         self.assertEqual(cfg["KEEP_PREFIXES"], [])
         self.assertEqual(cfg["ALLOWED_DOTDIRS"], {".git", ".github", ".githooks", ".well-known"})
         self.assertEqual(cfg["BANNED_DIRS"], {".planning", "plans"})
+
+    def test_name_exemptions_are_pinned(self):
+        """The exemptions written inside md_allowed() and SECRET_EXEMPT, same rule as the allowlist above."""
+        self.assertEqual(runpy.run_path(str(GATE))["SECRET_EXEMPT"], {".env.example", ".env.sample", ".env.template"})
+        fn = next(n for n in ast.parse(GATE.read_text()).body
+                  if isinstance(n, ast.FunctionDef) and n.name == "md_allowed")
+        names = {n.value for n in ast.walk(fn) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+        self.assertEqual(names - {".md", "/"}, {"README", "README.", "README-", "README_", "LICENSE", "LICENCE",
+                                                "NOTICE", "LICENSE-", "LICENCE-"})
+        for f in ("CLAUDE.md", "AGENTS.md", "PLAN.md", "HANDOFF.md", "docs/rulings.md"):
+            with self.subTest(f):
+                self.assertEqual(gate(f)[0], 1)
+
+    def test_no_tracked_directory_is_skipped(self):
+        files = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True,
+                               check=True).stdout.split("\0")[:-1]
+        leaks = {(d / "AUDIT.md").as_posix() for f in files for d in pathlib.PurePosixPath(f).parents}
+        out = gate(*leaks)[1]
+        self.assertEqual({l[len("  - internal markdown: "):] for l in out.splitlines()
+                          if l.startswith("  - internal markdown: ")}, leaks)
 
     def test_ci_runs_these_tests(self):
         yml = (ROOT / ".github" / "workflows" / "dawn-gate.yml").read_text()
