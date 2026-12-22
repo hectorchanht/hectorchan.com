@@ -63,6 +63,21 @@ class NoInternalMarkdownRuling(unittest.TestCase):
         hook = (ROOT / ".githooks" / "pre-push").read_text()
         self.assertRegex(hook, r'(?m)^python3 "\$root/\.github/dawn-gate/check\.py" "\$root" \|\| exit 1$')
 
+    def test_allowlist_is_pinned(self):
+        """Widening an exemption lets internal files through while every other test stays green.
+
+        A new exemption needs Hector's OK; then update the value here in the same commit.
+        """
+        cfg = runpy.run_path(str(GATE))
+        self.assertEqual(cfg["EXTRA_ALLOWED_MD"], ["shared-resources.md"])
+        self.assertEqual(cfg["KEEP_PREFIXES"], [])
+        self.assertEqual(cfg["ALLOWED_DOTDIRS"], {".git", ".github", ".githooks", ".well-known"})
+        self.assertEqual(cfg["BANNED_DIRS"], {".planning", "plans"})
+
+    def test_ci_runs_these_tests(self):
+        yml = (ROOT / ".github" / "workflows" / "dawn-gate.yml").read_text()
+        self.assertRegex(yml, r"(?m)^        run: python3 lint/test_dawn_gate\.py$")
+
 
 class ChromeCheck(unittest.TestCase):
     """check_chrome.py exits non-zero unless the component ran AND said OK."""
