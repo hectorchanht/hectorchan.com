@@ -8,7 +8,7 @@
   },
   "accent": "var(--accent)",
   "line": "var(--line)",
-  "bg": "rgba(11, 13, 18, 0.82)",
+  "bg": "rgb(11, 13, 18)",
   "maxWidth": "calc(1020px - 2 * clamp(1.25rem, 4vw, 2.5rem))",
   "inset": "clamp(1.25rem, 4vw, 2.5rem)",
   "allowInnerHeaders": true,
