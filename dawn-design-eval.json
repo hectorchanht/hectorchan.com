@@ -1,0 +1,290 @@
+{
+  "about": "Design-eval checklist per page (Dawn-App-Playbook conv-509). Gate: agent-board tools/design-lint/lint.js check <repo>, rule E1; lint/test_site_integrity.py checks that every page has an entry. primaryAction.selector must be visible on the 360x740 first screen.",
+  "surfaces": [
+    {
+      "surface": "404.html",
+      "primaryAction": {
+        "label": "Go back home",
+        "selector": "main a.btn[href='/']"
+      },
+      "automated": [
+        {
+          "step": "show this page for any unknown address",
+          "by": "Cloudflare Pages (404.html)"
+        },
+        {
+          "step": "keep header, footer and links the same on every page",
+          "by": "dawn-chrome.mjs sync from dawn-chrome.json; chrome/check_chrome.py in dawn-gate CI"
+        }
+      ],
+      "userEffort": [
+        "tap Back home"
+      ],
+      "evaluated": "2026-12-26"
+    },
+    {
+      "surface": "admin/index.html",
+      "primaryAction": {
+        "label": "Open Dawn Studio Admin",
+        "selector": "main a[href='https://dawnstudio.app/admin']"
+      },
+      "automated": [
+        {
+          "step": "keep header, footer and links the same on every page",
+          "by": "dawn-chrome.mjs sync from dawn-chrome.json; chrome/check_chrome.py in dawn-gate CI"
+        }
+      ],
+      "userEffort": [
+        "tap a shortcut",
+        "sign in on the target site (TOTP on Mac Portal)"
+      ],
+      "evaluated": "2026-12-26"
+    },
+    {
+      "surface": "blog/hackathon.html",
+      "primaryAction": {
+        "label": "Read the post",
+        "selector": ".post-head h1:not([hidden])"
+      },
+      "automated": [
+        {
+          "step": "reopen every post in the language picked last time",
+          "by": "blog/lang.js apply() (localStorage hector-lang)"
+        },
+        {
+          "step": "keep header, footer and links the same on every page",
+          "by": "dawn-chrome.mjs sync from dawn-chrome.json; chrome/check_chrome.py in dawn-gate CI"
+        }
+      ],
+      "userEffort": [
+        "scroll to read",
+        "pick a language once (optional)"
+      ],
+      "evaluated": "2026-12-26",
+      "notes": "A reading page: the action is reading, so the title in the chosen language is what must be on the first screen."
+    },
+    {
+      "surface": "blog/human-ai-symbiosis.html",
+      "primaryAction": {
+        "label": "Read the post",
+        "selector": ".post-head h1:not([hidden])"
+      },
+      "automated": [
+        {
+          "step": "reopen every post in the language picked last time",
+          "by": "blog/lang.js apply() (localStorage hector-lang)"
+        },
+        {
+          "step": "keep header, footer and links the same on every page",
+          "by": "dawn-chrome.mjs sync from dawn-chrome.json; chrome/check_chrome.py in dawn-gate CI"
+        }
+      ],
+      "userEffort": [
+        "scroll to read",
+        "pick a language once (optional)"
+      ],
+      "evaluated": "2026-12-26",
+      "notes": "A reading page: the action is reading, so the title in the chosen language is what must be on the first screen."
+    },
+    {
+      "surface": "blog/index.html",
+      "primaryAction": {
+        "label": "Open the newest post",
+        "selector": "a.post-row[href='/blog/human-ai-symbiosis.html']"
+      },
+      "automated": [
+        {
+          "step": "reopen every post in the language picked last time",
+          "by": "blog/lang.js apply() (localStorage hector-lang)"
+        },
+        {
+          "step": "keep header, footer and links the same on every page",
+          "by": "dawn-chrome.mjs sync from dawn-chrome.json; chrome/check_chrome.py in dawn-gate CI"
+        }
+      ],
+      "userEffort": [
+        "tap a post title",
+        "pick a language once (optional)"
+      ],
+      "evaluated": "2026-12-26"
+    },
+    {
+      "surface": "blog/muse-ai-review.html",
+      "primaryAction": {
+        "label": "Read the post",
+        "selector": ".post-head h1:not([hidden])"
+      },
+      "automated": [
+        {
+          "step": "reopen every post in the language picked last time",
+          "by": "blog/lang.js apply() (localStorage hector-lang)"
+        },
+        {
+          "step": "keep header, footer and links the same on every page",
+          "by": "dawn-chrome.mjs sync from dawn-chrome.json; chrome/check_chrome.py in dawn-gate CI"
+        }
+      ],
+      "userEffort": [
+        "scroll to read",
+        "pick a language once (optional)"
+      ],
+      "evaluated": "2026-12-26",
+      "notes": "A reading page: the action is reading, so the title in the chosen language is what must be on the first screen."
+    },
+    {
+      "surface": "blog/never-cap-the-sessions.html",
+      "primaryAction": {
+        "label": "Read the post",
+        "selector": ".post-head h1:not([hidden])"
+      },
+      "automated": [
+        {
+          "step": "reopen every post in the language picked last time",
+          "by": "blog/lang.js apply() (localStorage hector-lang)"
+        },
+        {
+          "step": "keep header, footer and links the same on every page",
+          "by": "dawn-chrome.mjs sync from dawn-chrome.json; chrome/check_chrome.py in dawn-gate CI"
+        }
+      ],
+      "userEffort": [
+        "scroll to read",
+        "pick a language once (optional)"
+      ],
+      "evaluated": "2026-12-26",
+      "notes": "A reading page: the action is reading, so the title in the chosen language is what must be on the first screen."
+    },
+    {
+      "surface": "blog/openmusic.html",
+      "primaryAction": {
+        "label": "Read the post",
+        "selector": ".post-head h1:not([hidden])"
+      },
+      "automated": [
+        {
+          "step": "reopen every post in the language picked last time",
+          "by": "blog/lang.js apply() (localStorage hector-lang)"
+        },
+        {
+          "step": "keep header, footer and links the same on every page",
+          "by": "dawn-chrome.mjs sync from dawn-chrome.json; chrome/check_chrome.py in dawn-gate CI"
+        }
+      ],
+      "userEffort": [
+        "scroll to read",
+        "pick a language once (optional)"
+      ],
+      "evaluated": "2026-12-26",
+      "notes": "A reading page: the action is reading, so the title in the chosen language is what must be on the first screen."
+    },
+    {
+      "surface": "blog/openteacher.html",
+      "primaryAction": {
+        "label": "Read the post",
+        "selector": ".post-head h1:not([hidden])"
+      },
+      "automated": [
+        {
+          "step": "reopen every post in the language picked last time",
+          "by": "blog/lang.js apply() (localStorage hector-lang)"
+        },
+        {
+          "step": "keep header, footer and links the same on every page",
+          "by": "dawn-chrome.mjs sync from dawn-chrome.json; chrome/check_chrome.py in dawn-gate CI"
+        }
+      ],
+      "userEffort": [
+        "scroll to read",
+        "pick a language once (optional)"
+      ],
+      "evaluated": "2026-12-26",
+      "notes": "A reading page: the action is reading, so the title in the chosen language is what must be on the first screen."
+    },
+    {
+      "surface": "blog/the-scavenger-economy.html",
+      "primaryAction": {
+        "label": "Read the post",
+        "selector": ".post-head h1:not([hidden])"
+      },
+      "automated": [
+        {
+          "step": "reopen every post in the language picked last time",
+          "by": "blog/lang.js apply() (localStorage hector-lang)"
+        },
+        {
+          "step": "keep header, footer and links the same on every page",
+          "by": "dawn-chrome.mjs sync from dawn-chrome.json; chrome/check_chrome.py in dawn-gate CI"
+        }
+      ],
+      "userEffort": [
+        "scroll to read",
+        "pick a language once (optional)"
+      ],
+      "evaluated": "2026-12-26",
+      "notes": "A reading page: the action is reading, so the title in the chosen language is what must be on the first screen."
+    },
+    {
+      "surface": "blog/why-im-in-canada.html",
+      "primaryAction": {
+        "label": "Read the post",
+        "selector": ".post-head h1:not([hidden])"
+      },
+      "automated": [
+        {
+          "step": "reopen every post in the language picked last time",
+          "by": "blog/lang.js apply() (localStorage hector-lang)"
+        },
+        {
+          "step": "keep header, footer and links the same on every page",
+          "by": "dawn-chrome.mjs sync from dawn-chrome.json; chrome/check_chrome.py in dawn-gate CI"
+        }
+      ],
+      "userEffort": [
+        "scroll to read",
+        "pick a language once (optional)"
+      ],
+      "evaluated": "2026-12-26",
+      "notes": "A reading page: the action is reading, so the title in the chosen language is what must be on the first screen."
+    },
+    {
+      "surface": "index.html",
+      "primaryAction": {
+        "label": "See the apps",
+        "selector": ".hero a.btn[href='/#work']"
+      },
+      "automated": [
+        {
+          "step": "check every day that each project card shows its own domain and that the domain answers",
+          "by": ".github/workflows/projects-live.yml (cron) running lint/check_projects.py --live"
+        },
+        {
+          "step": "open the last loaded copy when offline",
+          "by": "sw.js"
+        }
+      ],
+      "userEffort": [
+        "tap the button to reach the project cards",
+        "open one app"
+      ],
+      "evaluated": "2026-12-26"
+    },
+    {
+      "surface": "privacy.html",
+      "primaryAction": {
+        "label": "Read what this site collects",
+        "selector": "main h1 ~ h2 + p"
+      },
+      "automated": [
+        {
+          "step": "keep header, footer and links the same on every page",
+          "by": "dawn-chrome.mjs sync from dawn-chrome.json; chrome/check_chrome.py in dawn-gate CI"
+        }
+      ],
+      "userEffort": [
+        "read four short sections",
+        "email a question (optional)"
+      ],
+      "evaluated": "2026-12-26"
+    }
+  ]
+}

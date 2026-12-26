@@ -199,9 +199,9 @@ a:hover { color: var(--accent); }
   color: var(--muted);
 }
 .prose mark {
-  background: var(--accent); color: #14100a; padding: 0.1em 0.3em;
-  border-radius: 4px; font-weight: 700; font-style: normal;
-  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  background: none; color: inherit; font-weight: 700;
+  text-decoration: underline; text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px; text-underline-offset: 0.25em;
 }
 .prose .core-phrase { font-size: 1.2em; line-height: 1.55; font-weight: 700; }
 .prose .clarke-quote { font-size: 1.25em; line-height: 1.5; }

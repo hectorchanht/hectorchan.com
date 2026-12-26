@@ -63,7 +63,8 @@
     "index.html",
     "privacy.html",
     "404.html",
-    "blog/*.html"
+    "blog/*.html",
+    "admin/index.html"
   ],
   "previews": {
     "header": "chrome/header.html",

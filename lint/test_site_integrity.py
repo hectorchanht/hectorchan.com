@@ -3,7 +3,7 @@
 
 Run: python3 lint/test_site_integrity.py   (offline)
 """
-import json, pathlib, re, unittest, urllib.parse
+import json, pathlib, re, unittest, urllib.parse, zlib
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 
@@ -49,6 +49,36 @@ def local(url, page):
     return (f / "index.html" if f.is_dir() else f), u.fragment
 
 
+def decode_png(data):
+    """(width, height, [(r, g, b, a)]) of an 8-bit, non-interlaced RGB / RGBA PNG."""
+    pos, idat = 8, b""
+    while pos < len(data):
+        n, kind = int.from_bytes(data[pos:pos + 4], "big"), data[pos + 4:pos + 8]
+        if kind == b"IHDR":
+            w, h = int.from_bytes(data[pos + 8:pos + 12], "big"), int.from_bytes(data[pos + 12:pos + 16], "big")
+            depth, ctype, _, _, interlace = data[pos + 16:pos + 21]
+        elif kind == b"IDAT":
+            idat += data[pos + 8:pos + 8 + n]
+        pos += 12 + n
+    assert depth == 8 and ctype in (2, 6) and not interlace, "expected 8-bit non-interlaced RGB(A)"
+    c = 3 if ctype == 2 else 4
+    raw, prev, px = zlib.decompress(idat), bytearray(w * c), []
+    for y in range(h):
+        o = y * (w * c + 1)
+        f, row = raw[o], bytearray(raw[o + 1:o + 1 + w * c])
+        for i in range(w * c):
+            a, b, d = (row[i - c] if i >= c else 0), prev[i], (prev[i - c] if i >= c else 0)
+            if f == 1: row[i] = (row[i] + a) & 255
+            elif f == 2: row[i] = (row[i] + b) & 255
+            elif f == 3: row[i] = (row[i] + (a + b) // 2) & 255
+            elif f == 4:
+                pa, pb, pd = abs(b - d), abs(a - d), abs(a + b - 2 * d)
+                row[i] = (row[i] + (a if pa <= pb and pa <= pd else b if pb <= pd else d)) & 255
+        px += [(*row[i:i + 3], row[i + 3] if c == 4 else 255) for i in range(0, w * c, c)]
+        prev = row
+    return w, h, px
+
+
 class Site(unittest.TestCase):
     def test_pages_found(self):
         self.assertIn(ROOT / "index.html", PAGES)
@@ -77,7 +107,7 @@ class Site(unittest.TestCase):
 
     def test_manifest_icons_have_declared_size(self):
         for icon in json.loads((ROOT / "site.webmanifest").read_text())["icons"]:
-            png = (ROOT / icon["src"].lstrip("/")).read_bytes()
+            png = (ROOT / urllib.parse.urlsplit(icon["src"]).path.lstrip("/")).read_bytes()
             self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
             size = f"{int.from_bytes(png[16:20], 'big')}x{int.from_bytes(png[20:24], 'big')}"
             self.assertEqual(size, icon["sizes"], icon["src"])
@@ -114,6 +144,50 @@ class Site(unittest.TestCase):
         alpha = re.search(r"background:\s*rgba\(255, 255, 255, ([\d.]+)\)", body)
         self.assertTrue(alpha, body)
         self.assertGreaterEqual(float(alpha.group(1)), 0.1)
+
+    # conv-411: installable icons sit on solid black, and the maskable icon has its own file (smaller art, safe zone).
+    def test_icons_have_a_black_surround(self):
+        icons = json.loads((ROOT / "site.webmanifest").read_text())["icons"]
+        path = lambda i: urllib.parse.urlsplit(i["src"]).path.lstrip("/")
+        maskable = {path(i) for i in icons if "maskable" in i.get("purpose", "")}
+        regular = {path(i) for i in icons if "maskable" not in i.get("purpose", "")}
+        self.assertTrue(maskable)
+        self.assertEqual(maskable & regular, set(), "maskable icon must be its own file")
+        for name in sorted(maskable | regular):
+            with self.subTest(name):
+                w, h, px = decode_png((ROOT / name).read_bytes())
+                band = max(1, round(w * 0.04))
+                ring = [px[y * w + x] for y in range(h) for x in range(w)
+                        if x < band or y < band or x >= w - band or y >= h - band]
+                dark = sum(a == 255 and max(r, g, b) <= 48 for r, g, b, a in ring)
+                self.assertGreaterEqual(dark / len(ring), 0.97)
+
+    # conv-459: a highlight keeps the text colour and is marked by an underline only.
+    def test_mark_is_underline_only(self):
+        css = (ROOT / "styles.css").read_text(encoding="utf-8")
+        body = re.search(r"\.prose mark \{([^}]*)\}", css).group(1)
+        self.assertRegex(body, r"(?<![-\w])color:\s*inherit")
+        self.assertRegex(body, r"background:\s*none")
+        self.assertRegex(body, r"text-decoration:\s*underline")
+
+    # conv-409: every page, /admin/ included, carries the shared chrome (chrome/check_chrome.py checks drift on listed pages).
+    def test_every_page_has_the_shared_chrome(self):
+        listed = {f for g in json.loads((ROOT / "dawn-chrome.json").read_text())["pages"] for f in ROOT.glob(g)}
+        self.assertEqual(set(PAGES) - listed, set())
+        for page in PAGES:
+            with self.subTest(page.relative_to(ROOT).as_posix()):
+                html = page.read_text(encoding="utf-8")
+                for part in ("header", "footer"):
+                    self.assertEqual(html.count(f'data-dawn-chrome="{part}"'), 1)
+
+    # conv-509: every page has a filled design-eval entry whose primary action exists on that page.
+    def test_every_page_has_a_design_eval(self):
+        entries = {e["surface"]: e for e in json.loads((ROOT / "dawn-design-eval.json").read_text())["surfaces"]}
+        self.assertEqual(set(entries), {p.relative_to(ROOT).as_posix() for p in PAGES})
+        for name, e in entries.items():
+            with self.subTest(name):
+                self.assertTrue(e["primaryAction"]["label"] and e["primaryAction"]["selector"] and e["userEffort"])
+                self.assertRegex(e["evaluated"], r"^\d{4}-\d{2}-\d{2}$")
 
     # styles.css / app.js are cached for hours: every page must ask for the same version.
     def test_one_cache_buster_per_asset(self):
