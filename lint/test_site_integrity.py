@@ -179,6 +179,7 @@ class Site(unittest.TestCase):
                 html = page.read_text(encoding="utf-8")
                 for part in ("header", "footer"):
                     self.assertEqual(html.count(f'data-dawn-chrome="{part}"'), 1)
+                    self.assertEqual(len(re.findall(rf"<{part}\b", html)), 1, f"a second <{part}> besides the shared one")
 
     # conv-509: every page has a filled design-eval entry whose primary action exists on that page.
     def test_every_page_has_a_design_eval(self):
