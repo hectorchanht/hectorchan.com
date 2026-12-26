@@ -48,6 +48,10 @@
       {
         "href": "/privacy.html",
         "label": "Privacy"
+      },
+      {
+        "href": "/admin/",
+        "label": "Console"
       }
     ]
   },

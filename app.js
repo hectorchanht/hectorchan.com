@@ -103,9 +103,11 @@
     sections.forEach(function (s) { so.observe(s); });
   }
 
-  /* hidden shortcut: double-click the footer tagline → this site's own console. No visual change. */
+  /* shortcut: double-click the footer tagline → this site's own console, same as the footer "Console" link */
   var footerTag = document.querySelector("footer p");
   if (footerTag) {
+    footerTag.setAttribute("data-visible-twin", 'footer a[href="/admin/"]');
+    // visible-twin: index.html ">Console</a>"
     footerTag.addEventListener("dblclick", function () {
       window.location.href = "/admin/";
     });

@@ -90,6 +90,37 @@ class Site(unittest.TestCase):
                 self.assertEqual(len(set(counts.values())), 1, counts)
                 self.assertGreater(counts["en"], 0)
 
+    # conv-677: the footer double-click (app.js) is only a shortcut; the same action has a visible link.
+    def test_footer_double_click_has_a_visible_console_link(self):
+        for page in PAGES:
+            html = page.read_text(encoding="utf-8")
+            if "/app.js" not in html:
+                continue
+            with self.subTest(page.relative_to(ROOT).as_posix()):
+                footer = re.search(r"<footer\b.*?</footer>", html, re.S).group(0)
+                self.assertRegex(footer, r'<a href="/admin/">Console</a>')
+
+    # conv-676: one button source (styles.css), and an unselected language button has a fill of its own.
+    def test_buttons_come_from_styles_css(self):
+        for page in PAGES:
+            with self.subTest(page.relative_to(ROOT).as_posix()):
+                styles = "".join(re.findall(r"<style\b[^>]*>(.*?)</style>", page.read_text(encoding="utf-8"), re.S))
+                self.assertNotRegex(styles, r"\.(btn|button)\b")
+        self.assertRegex((ROOT / "404.html").read_text(encoding="utf-8"), r'<a class="btn\b[^"]*" href="/">')
+
+    def test_unselected_language_button_has_a_visible_fill(self):
+        css = (ROOT / "styles.css").read_text(encoding="utf-8")
+        body = re.search(r"\.lang-switch button \{([^}]*)\}", css).group(1)
+        alpha = re.search(r"background:\s*rgba\(255, 255, 255, ([\d.]+)\)", body)
+        self.assertTrue(alpha, body)
+        self.assertGreaterEqual(float(alpha.group(1)), 0.1)
+
+    # styles.css / app.js are cached for hours: every page must ask for the same version.
+    def test_one_cache_buster_per_asset(self):
+        for asset in ("styles.css", "app.js"):
+            seen = {v for p in PAGES for v in re.findall(rf"/{re.escape(asset)}(\?v=\d+)?\"", p.read_text(encoding="utf-8"))}
+            self.assertEqual(len(seen), 1, f"{asset}: {seen}")
+
     # KNOWN BUG (2026-12-21): six posts carry data-title-*="... &amp;mdash; ...", so lang.js puts a
     # literal "&mdash;" in the tab title. Fix the attributes, then drop this decorator.
     @unittest.expectedFailure

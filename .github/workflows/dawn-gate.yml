@@ -26,3 +26,5 @@ jobs:
         run: python3 lint/test_check_projects.py && python3 lint/check_projects.py
       - name: Brand icons check (GitHub marks are the Simple Icons path, unchanged — design-lint T31, conv-580; fixtures must fail when broken)
         run: python3 lint/test_check_brand_icons.py && python3 lint/check_brand_icons.py
+      - name: Site tests (links, one button source, visible controls, page scripts)
+        run: python3 lint/test_site_integrity.py && node --test lint/test_site_js.mjs

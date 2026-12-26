@@ -180,6 +180,7 @@ test("app: works without a menu button; registers the service worker; footer sho
   assert.deepEqual(p.registered, ["/sw.js"]);
   p.tag.on.dblclick();
   assert.equal(p.window.location.href, "/admin/");
+  assert.equal(p.tag.getAttribute("data-visible-twin"), 'footer a[href="/admin/"]');
 });
 
 test("app: menu toggles, and Escape closes it and returns focus", () => {
