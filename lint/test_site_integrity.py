@@ -3,11 +3,13 @@
 
 Run: python3 lint/test_site_integrity.py   (offline)
 """
-import json, pathlib, re, unittest, urllib.parse, zlib
+import json, pathlib, re, sys, unittest, urllib.parse
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "lint"))
+from png_codec import decode_png  # noqa: E402
 PAGES = sorted([*ROOT.glob("*.html"), *ROOT.glob("blog/*.html"), *ROOT.glob("admin/*.html")])
 ORIGIN = "https://hectorchan.com"
 LANGS = ["en", "yue", "cmn", "cmns"]
@@ -47,36 +49,6 @@ def local(url, page):
         return None
     f = ROOT / urllib.parse.unquote(u.path).lstrip("/")
     return (f / "index.html" if f.is_dir() else f), u.fragment
-
-
-def decode_png(data):
-    """(width, height, [(r, g, b, a)]) of an 8-bit, non-interlaced RGB / RGBA PNG."""
-    pos, idat = 8, b""
-    while pos < len(data):
-        n, kind = int.from_bytes(data[pos:pos + 4], "big"), data[pos + 4:pos + 8]
-        if kind == b"IHDR":
-            w, h = int.from_bytes(data[pos + 8:pos + 12], "big"), int.from_bytes(data[pos + 12:pos + 16], "big")
-            depth, ctype, _, _, interlace = data[pos + 16:pos + 21]
-        elif kind == b"IDAT":
-            idat += data[pos + 8:pos + 8 + n]
-        pos += 12 + n
-    assert depth == 8 and ctype in (2, 6) and not interlace, "expected 8-bit non-interlaced RGB(A)"
-    c = 3 if ctype == 2 else 4
-    raw, prev, px = zlib.decompress(idat), bytearray(w * c), []
-    for y in range(h):
-        o = y * (w * c + 1)
-        f, row = raw[o], bytearray(raw[o + 1:o + 1 + w * c])
-        for i in range(w * c):
-            a, b, d = (row[i - c] if i >= c else 0), prev[i], (prev[i - c] if i >= c else 0)
-            if f == 1: row[i] = (row[i] + a) & 255
-            elif f == 2: row[i] = (row[i] + b) & 255
-            elif f == 3: row[i] = (row[i] + (a + b) // 2) & 255
-            elif f == 4:
-                pa, pb, pd = abs(b - d), abs(a - d), abs(a + b - 2 * d)
-                row[i] = (row[i] + (a if pa <= pb and pa <= pd else b if pb <= pd else d)) & 255
-        px += [(*row[i:i + 3], row[i + 3] if c == 4 else 255) for i in range(0, w * c, c)]
-        prev = row
-    return w, h, px
 
 
 class Site(unittest.TestCase):
@@ -161,6 +133,21 @@ class Site(unittest.TestCase):
                         if x < band or y < band or x >= w - band or y >= h - band]
                 dark = sum(a == 255 and max(r, g, b) <= 48 for r, g, b, a in ring)
                 self.assertGreaterEqual(dark / len(ring), 0.97)
+
+    # conv-686/687: launchers cut the icon into a circle. Black runs to the edge with no square tile on it, and
+    # all of the picture lies inside the crop circle (46% of the width; 40% for the maskable safe zone).
+    def test_icons_survive_a_circle_crop(self):
+        for icon in json.loads((ROOT / "site.webmanifest").read_text())["icons"]:
+            name = urllib.parse.urlsplit(icon["src"]).path.lstrip("/")
+            limit = 0.4 if "maskable" in icon.get("purpose", "") else 0.46
+            with self.subTest(name):
+                w, h, px = decode_png((ROOT / name).read_bytes())
+                art = [(i % w, i // w) for i, p in enumerate(px) if max(p[:3]) > 3]
+                reach = max(((x - (w - 1) / 2) ** 2 + (y - (h - 1) / 2) ** 2) ** 0.5 for x, y in art) / w
+                self.assertLessEqual(reach, limit, "a circle crop cuts the picture")
+                xs, ys = [x for x, _ in art], [y for _, y in art]
+                fill = len(art) / ((max(xs) - min(xs) + 1) * (max(ys) - min(ys) + 1))
+                self.assertLess(fill, 0.85, "the picture is a square tile on the field")
 
     # conv-459: a highlight keeps the text colour and is marked by an underline only.
     def test_mark_is_underline_only(self):
