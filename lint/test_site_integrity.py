@@ -3,13 +3,14 @@
 
 Run: python3 lint/test_site_integrity.py   (offline)
 """
-import json, pathlib, re, sys, unittest, urllib.parse
+import json, pathlib, re, struct, sys, unittest, urllib.parse, zlib
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lint"))
-from png_codec import decode_png  # noqa: E402
+import make_app_icons  # noqa: E402
+from png_codec import decode_png, encode_png  # noqa: E402
 PAGES = sorted([*ROOT.glob("*.html"), *ROOT.glob("blog/*.html"), *ROOT.glob("admin/*.html")])
 ORIGIN = "https://hectorchan.com"
 LANGS = ["en", "yue", "cmn", "cmns"]
@@ -261,6 +262,57 @@ class Site(unittest.TestCase):
                 if re.search(r'class="[^"]*\breveal\b', html):  # .reveal is invisible until app.js runs
                     self.assertRegex(html, r'<script src="/app\.js[^"]*"')
                 self.assertEqual("DA.init(" in html, rel != "admin/index.html", "analytics on every page but the console")
+
+    # Second coverage pass 2026-12-29. app.js animates to data-count, so a number edited in one place only shows two values.
+    def test_home_counters_end_on_the_number_in_the_page(self):
+        found = re.findall(r'class="num" data-count="(\d+)">([^<]*)<', (ROOT / "index.html").read_text(encoding="utf-8"))
+        self.assertTrue(found)
+        self.assertEqual([(c, t) for c, t in found if t.replace(",", "") != c], [])
+
+    # KNOWN BUG (2026-12-29): the analytics comment promises an "opt-out in footer/settings", but no page has a control that
+    # calls DA.setOptOut, so a visitor cannot use it. Add one, then drop this decorator.
+    @unittest.expectedFailure
+    def test_a_visitor_can_reach_the_analytics_opt_out(self):
+        code = [p.read_text(encoding="utf-8") for p in PAGES] + [f.read_text(encoding="utf-8") for f in (ROOT / "app.js", ROOT / "blog/lang.js")]
+        calls = [c for text in code for c in re.findall(r"DA\.setOptOut\((?!true/false\))", text)]
+        self.assertNotEqual(calls, [])
+
+    # The 512 px icons use the same render() and take 15 s or more each, so only the small one is rebuilt here.
+    def test_shipped_icon_is_what_the_icon_script_builds(self):
+        name = "icon-192.png"
+        built = make_app_icons.render(decode_png((ROOT / "assets/avatar.png").read_bytes()), *make_app_icons.ICONS[name])
+        self.assertTrue(decode_png(built) == decode_png((ROOT / "assets" / name).read_bytes()), "run lint/make_app_icons.py")
+
+
+class PngCodec(unittest.TestCase):
+    """The icon checks above trust this reader, so a wrong decode would pass or fail them for the wrong reason."""
+
+    @staticmethod
+    def png(w, h, ctype, raw, depth=8, interlace=0):
+        chunk = lambda k, d: struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d))
+        z = zlib.compress(raw)
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, depth, ctype, 0, 0, interlace))
+                + chunk(b"IDAT", z[:5]) + chunk(b"IDAT", z[5:]) + chunk(b"IEND", b""))
+
+    def test_every_row_filter_decodes(self):
+        first, second = [(10, 20, 30, 255), (40, 60, 80, 128)], [(15, 18, 200, 0), (90, 61, 7, 255)]
+        # second row as deltas, worked out by hand from the PNG spec for each filter type
+        rows = {0: [15, 18, 200, 0, 90, 61, 7, 255], 1: [15, 18, 200, 0, 75, 43, 63, 255],
+                2: [5, 254, 170, 1, 50, 1, 183, 127], 3: [10, 8, 185, 129, 63, 22, 123, 191],
+                4: [5, 254, 170, 1, 50, 1, 63, 255]}
+        for f, row in rows.items():
+            with self.subTest(filter=f):
+                raw = bytes([0, *first[0], *first[1], f, *row])
+                self.assertEqual(decode_png(self.png(2, 2, 6, raw)), (2, 2, first + second))
+
+    def test_rgb_round_trip_is_opaque(self):
+        px = [(1, 2, 3), (255, 0, 9), (4, 5, 6), (7, 8, 250), (0, 0, 0), (9, 9, 9)]
+        self.assertEqual(decode_png(encode_png(3, 2, px)), (3, 2, [(*p, 255) for p in px]))
+
+    def test_unsupported_formats_are_refused(self):
+        for over in ({"depth": 16}, {"interlace": 1}, {"ctype": 3}):
+            with self.subTest(over), self.assertRaises(AssertionError):
+                decode_png(self.png(**{"w": 1, "h": 1, "ctype": 6, "raw": bytes(5), **over}))
 
 
 if __name__ == "__main__":
