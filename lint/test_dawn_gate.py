@@ -44,6 +44,7 @@ class NoInternalMarkdownRuling(unittest.TestCase):
 
     Recorded here, not in .planning/rulings.md: the ruling itself bans .planning/ from this repo.
     DawnGate above proves the gate catches a leak; these prove the gate runs and the committed tree obeys it.
+    Ruling entry: "tracked markdown set is pinned" (commit 2b13858) -> test_tracked_markdown_is_the_known_public_set.
     """
 
     def test_tracked_tree_is_clean(self):
