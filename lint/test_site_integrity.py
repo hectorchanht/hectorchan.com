@@ -216,6 +216,52 @@ class Site(unittest.TestCase):
         self.assertIn("nav", wanted)
         self.assertEqual(wanted - set().union(*(d.ids for d in PARSED.values())), set())
 
+    # Coverage pass 2026-12-29: search engines and link previews. A copied post keeps the old canonical, a stray noindex hides a page.
+    def test_sitemap_pages_have_their_own_search_and_preview_tags(self):
+        ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+        titles = []
+        for url in [e.text for e in ET.parse(ROOT / "sitemap.xml").iter(ns + "loc")]:
+            with self.subTest(url):
+                html = local(url, ROOT / "index.html")[0].read_text(encoding="utf-8")
+                head = html.split("</head>")[0]
+                metas = [dict(re.findall(r'([\w:-]+)="([^"]*)"', m)) for m in re.findall(r"<meta\b[^>]*>", head)]
+                meta = {m.get("name") or m.get("property"): m.get("content") for m in metas}
+                self.assertEqual(re.findall(r'<link rel="canonical" href="([^"]*)"', head), [url])
+                self.assertEqual(meta.get("og:url"), url)
+                self.assertNotIn("noindex", meta.get("robots", ""))
+                for k in ("description", "og:title", "og:description", "og:image", "twitter:card"):
+                    self.assertTrue(meta.get(k), k)
+                titles.append(re.search(r"<title>([^<]+)</title>", head).group(1))
+        self.assertEqual(len(titles), len(set(titles)), titles)
+
+    def test_console_and_404_stay_out_of_search(self):
+        for name in ("admin/index.html", "404.html"):
+            self.assertRegex((ROOT / name).read_text(encoding="utf-8"), r'<meta name="robots" content="noindex')
+
+    def test_robots_txt_allows_the_site_and_names_the_sitemap(self):
+        lines = (ROOT / "robots.txt").read_text().split("\n")
+        self.assertIn(f"Sitemap: {ORIGIN}/sitemap.xml", lines)
+        self.assertEqual([x for x in lines if re.match(r"disallow:\s*\S", x, re.I)], [])
+
+    def test_home_structured_data_parses(self):
+        blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', (ROOT / "index.html").read_text(encoding="utf-8"), re.S)
+        self.assertEqual([json.loads(b)["url"] for b in blocks], [ORIGIN + "/"])
+
+    def test_blog_index_links_every_post(self):
+        index = ROOT / "blog" / "index.html"
+        linked = {hit[0] for u in PARSED[index].urls if (hit := local(u, index))}
+        self.assertEqual({p.name for p in ROOT.glob("blog/*.html")} - {p.name for p in linked} - {"index.html"}, set())
+
+    def test_pages_load_the_scripts_they_depend_on(self):
+        for page in PAGES:
+            rel, html = page.relative_to(ROOT).as_posix(), page.read_text(encoding="utf-8")
+            with self.subTest(rel):
+                if page in I18N:
+                    self.assertRegex(html, r'<script src="/blog/lang\.js[^"]*"')
+                if re.search(r'class="[^"]*\breveal\b', html):  # .reveal is invisible until app.js runs
+                    self.assertRegex(html, r'<script src="/app\.js[^"]*"')
+                self.assertEqual("DA.init(" in html, rel != "admin/index.html", "analytics on every page but the console")
+
 
 if __name__ == "__main__":
     unittest.main()
