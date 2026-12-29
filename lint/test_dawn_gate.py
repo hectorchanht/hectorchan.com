@@ -86,6 +86,16 @@ class NoInternalMarkdownRuling(unittest.TestCase):
             with self.subTest(f):
                 self.assertEqual(gate(f)[0], 1)
 
+    def test_near_miss_names_fail(self):
+        """Loosening how a pinned name is matched (prefix, substring, whole path) leaks files with no new name to pin."""
+        for f in ("READMENOTES.md", "INTERNAL-README.md", "README/PLAN.md", "LICENSENOTES.md", "LICENCENOTES.md",
+                  "NOTICE-INTERNAL.md", "LICENSE/PLAN.md", "NOTICE/PLAN.md", "internal-shared-resources.md",
+                  "shared-resources.md/PLAN.md"):
+            with self.subTest(f):
+                code, out = gate(f)
+                self.assertEqual(code, 1, out)
+                self.assertIn("internal markdown: " + f, out)
+
     def test_no_tracked_directory_is_skipped(self):
         files = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True,
                                check=True).stdout.split("\0")[:-1]
