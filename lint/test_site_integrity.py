@@ -191,6 +191,31 @@ class Site(unittest.TestCase):
                if k.startswith("data-title-") and re.search(r"&#?\w+;", v)]
         self.assertEqual(bad, [])
 
+    # Drift sweep 2026-12-29. Every page inlines the one shared analytics module, so an edit to one copy is a fork.
+    def test_inlined_analytics_module_is_one_copy(self):
+        copies = {p.relative_to(ROOT).as_posix(): m.group(0) for p in PAGES
+                  if (m := re.search(r"/\* Dawn Game Analytics.*?</script>", p.read_text(encoding="utf-8"), re.S))}
+        self.assertIn("index.html", copies)
+        self.assertEqual(len(set(copies.values())), 1, sorted(copies))
+
+    # KNOWN DRIFT (2026-12-29): the privacy page was last updated 2026-10-29, before PostHog was added (ebde7e4),
+    # and names Cloudflare only. Update its text, then drop this decorator.
+    @unittest.expectedFailure
+    def test_privacy_page_names_every_analytics_service(self):
+        code = "".join(p.read_text(encoding="utf-8") for p in PAGES)
+        services = {"Cloudflare": "static.cloudflareinsights.com", "PostHog": ".i.posthog.com"}
+        shown = re.sub(r"<(script|style)\b.*?</\1>|<!--.*?-->|<[^>]+>", " ",
+                       (ROOT / "privacy.html").read_text(encoding="utf-8"), flags=re.S)
+        self.assertEqual([n for n, host in services.items() if host in code and n not in shown], [])
+
+    # KNOWN DRIFT (2026-12-29): app.js still looks up the menu of the header that the shared chrome replaced
+    # (5531352), so its menu and active-section code never runs. Remove or re-point it, then drop this decorator.
+    @unittest.expectedFailure
+    def test_ids_used_by_app_js_exist_on_a_page(self):
+        wanted = set(re.findall(r'getElementById\("([^"]+)"\)', (ROOT / "app.js").read_text(encoding="utf-8")))
+        self.assertIn("nav", wanted)
+        self.assertEqual(wanted - set().union(*(d.ids for d in PARSED.values())), set())
+
 
 if __name__ == "__main__":
     unittest.main()
