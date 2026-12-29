@@ -53,6 +53,14 @@ class NoInternalMarkdownRuling(unittest.TestCase):
         code, out = gate(*files)
         self.assertEqual(code, 0, out)
 
+    def test_no_markdown_under_another_extension(self):
+        """The gate only reads `.md`, so AUDIT.markdown or PLAN.mdx passes it: the ruling bans those too."""
+        files = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True,
+                               check=True).stdout.split("\0")[:-1]
+        self.assertIn("index.html", files)
+        other = (".markdown", ".mdown", ".mkdn", ".mkd", ".mdwn", ".mdx", ".mdc", ".rmd", ".qmd")
+        self.assertEqual([f for f in files if f.lower().endswith(other)], [])
+
     def test_ci_runs_gate_on_every_push_and_pr(self):
         yml = (ROOT / ".github" / "workflows" / "dawn-gate.yml").read_text()
         self.assertRegex(yml, r"(?m)^on:\n  push:\n  pull_request:\n(?! )")  # no branch/path filter
