@@ -61,6 +61,16 @@ class NoInternalMarkdownRuling(unittest.TestCase):
         other = (".markdown", ".mdown", ".mkdn", ".mkd", ".mdwn", ".mdx", ".mdc", ".rmd", ".qmd")
         self.assertEqual([f for f in files if f.lower().endswith(other)], [])
 
+    def test_tracked_markdown_is_the_known_public_set(self):
+        """The gate passes any README-*, README.* or LICENSE-* name, so README-AUDIT.md would leak with it green.
+
+        Adding a public markdown file: check it holds nothing internal, then list it here in the same commit.
+        """
+        files = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True,
+                               check=True).stdout.split("\0")[:-1]
+        self.assertEqual({f for f in files if f.lower().endswith(".md")},
+                         {"README.md", "README.en.md", "chrome/README.md", "docs/shared-resources.md"})
+
     def test_ci_runs_gate_on_every_push_and_pr(self):
         yml = (ROOT / ".github" / "workflows" / "dawn-gate.yml").read_text()
         self.assertRegex(yml, r"(?m)^on:\n  push:\n  pull_request:\n(?! )")  # no branch/path filter
