@@ -3,7 +3,7 @@
 
 Run: python3 lint/test_dawn_gate.py   (offline; the chrome component is stubbed, needs node)
 """
-import ast, contextlib, io, pathlib, runpy, subprocess, sys, tempfile, unittest
+import ast, contextlib, io, os, pathlib, runpy, shutil, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -62,6 +62,30 @@ class NoInternalMarkdownRuling(unittest.TestCase):
     def test_pre_push_hook_blocks_on_gate(self):
         hook = (ROOT / ".githooks" / "pre-push").read_text()
         self.assertRegex(hook, r'(?m)^python3 "\$root/\.github/dawn-gate/check\.py" "\$root" \|\| exit 1$')
+
+    def test_pre_push_hook_really_blocks_a_leak(self):
+        """Runs the hook: an early `exit 0` or a lost executable bit keeps the gate line above but lets a leak out."""
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}  # set when run from a git hook
+        with tempfile.TemporaryDirectory() as t:
+            root = pathlib.Path(t)
+            subprocess.run(["git", "init", "-q", t], env=env, check=True)
+            for f in (".githooks/pre-push", ".github/dawn-gate/check.py"):
+                (root / f).parent.mkdir(parents=True)
+                shutil.copy(ROOT / f, root / f)
+            (root / "lint").mkdir()
+            for f in ("check_brand_icons.py", "check_projects.py"):  # the hook's other checks: always pass here
+                (root / "lint" / f).write_text("")
+
+            def push():
+                r = subprocess.run([str(root / ".githooks" / "pre-push")], cwd=t, env=env, capture_output=True, text=True)
+                return r.returncode, r.stdout + r.stderr
+
+            code, out = push()
+            self.assertEqual(code, 0, out)
+            (root / "AUDIT.md").write_text("x")
+            code, out = push()
+            self.assertEqual(code, 1, out)
+            self.assertIn("internal markdown: AUDIT.md", out)
 
     def test_allowlist_is_pinned(self):
         """Widening an exemption lets internal files through while every other test stays green.
