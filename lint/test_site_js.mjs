@@ -75,6 +75,12 @@ test("sw: uncached asset comes from the network; error responses are never cache
   assert.deepEqual(w.puts, []);
 });
 
+test("sw: offline, a cached asset still loads", async () => {
+  const w = worker({ cached: { "/styles.css?v=11": "css" }, fetch: offline });
+  assert.equal((await w.request("/styles.css?v=11")).res, "css");
+  assert.deepEqual(w.puts, []);
+});
+
 /* ---------- fakes for page scripts ---------- */
 function el(attrs = {}) {
   const on = {}, cls = new Set();
@@ -192,6 +198,217 @@ test("app: menu toggles, and Escape closes it and returns focus", () => {
   assert.equal(p.navLinks.classList.contains("open"), false);
   assert.equal(p.menuBtn.getAttribute("aria-expanded"), "false");
   assert.equal(p.menuBtn.focused, true);
+});
+
+/* ---------- inline scripts of index.html ---------- */
+const inline = (marker) => {
+  const hits = [...src("index.html").matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((s) => s.includes(marker));
+  assert.equal(hits.length, 1, `one inline script with ${marker}`);
+  return hits[0];
+};
+
+/* GitHub activity heatmap: live data, else last good copy, else the built-in snapshot */
+const CACHE_KEY = "hector-gh-heatmap-all";
+const PAYLOAD = { total: { 2024: 3, 2025: 5 }, contributions: [
+  { date: "2025-01-01", count: 5, level: 4 }, { date: "2024-12-30", count: 1, level: 1 },
+  { date: "2024-12-31", count: 2, level: 2 }, { date: "2999-12-31", count: 0, level: 0 }] };
+const json = (body, status = 200) => async () => ({ ok: status < 400, status, json: async () => body });
+async function heatmap({ fetch, cached, raw, search = "", lang = "en" }) {
+  const ids = Object.fromEntries(["graph", "total", "note", "years"].map((k) => ["activity-" + k, el()]));
+  Object.values(ids).forEach((n) => { n.innerHTML = ""; n.querySelector = () => null; });
+  const store = cached || raw ? { [CACHE_KEY]: raw ?? JSON.stringify(cached) } : {}, on = {}, history = [];
+  const location = { search, href: ORIGIN + "/" + search };
+  const go = (kind) => (_s, _t, u) => { history.push([kind, u.search]); location.search = u.search; location.href = u.href; };
+  const timers = [], root = { lang };
+  let relang;
+  class MutationObserver { constructor(f) { relang = f; } observe() {} }
+  const window = { location, addEventListener: (t, f) => (on[t] = f), AbortController, MutationObserver };
+  vm.runInNewContext(inline(CACHE_KEY), { window, fetch, URL, AbortController, MutationObserver,
+    setTimeout: (f, ms) => timers.push([f, ms]), clearTimeout() {},
+    history: { pushState: go("push"), replaceState: go("replace") },
+    localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => (store[k] = v) },
+    document: { documentElement: root, getElementById: (id) => ids[id] ?? null } });
+  await tick();
+  const graph = ids["activity-graph"], years = ids["activity-years"];
+  return { store, history, location, on, timers, html: () => graph.innerHTML, setLang: (l) => { root.lang = l; relang(); },
+    total: () => ids["activity-total"].innerHTML, note: () => ids["activity-note"].textContent,
+    year: () => /hm-year-label">(\d+)</.exec(graph.innerHTML)?.[1], cells: () => graph.innerHTML.split("hm-cell").length - 1,
+    pills: () => [...years.innerHTML.matchAll(/data-year="(\d+)"/g)].map((m) => m[1]),
+    pick: (y) => years.on.click({ target: { closest: () => ({ getAttribute: () => y }) } }) };
+}
+
+test("heatmap: live data shows the latest year, drops future days and is kept as the last good copy", async () => {
+  const h = await heatmap({ fetch: json(PAYLOAD) });
+  assert.match(h.total(), /<strong>8<\/strong> contributions since 2024/);
+  assert.deepEqual(h.pills(), ["2024", "2025"]);
+  assert.equal(h.year(), "2025");
+  assert.equal(h.cells(), 1);
+  assert.equal(h.note(), "");
+  assert.deepEqual(JSON.parse(h.store[CACHE_KEY]).payload, PAYLOAD);
+});
+
+test("heatmap: offline shows the last good copy and says so", async () => {
+  const h = await heatmap({ fetch: offline, cached: { t: Date.UTC(2025, 5, 7), payload: PAYLOAD } });
+  assert.match(h.total(), /<strong>8<\/strong>/);
+  assert.match(h.note(), /snapshot from Jun 7, 2025/);
+});
+
+test("heatmap: API error or a changed payload falls back to the built-in snapshot and is never cached", async () => {
+  for (const fetch of [offline, json({}, 500), json({ contributions: [] }), json({ total: {}, contributions: [{ date: "soon" }] })]) {
+    const h = await heatmap({ fetch });
+    assert.match(h.total(), /<strong>4,520<\/strong> contributions since 2020/);
+    assert.match(h.note(), /snapshot from Nov 24, 2026/);
+    assert.equal(h.store[CACHE_KEY], undefined);
+  }
+});
+
+test("heatmap: ?y= picks the year, a pill updates the URL, Back returns, an unknown year means the latest", async () => {
+  const h = await heatmap({ fetch: json(PAYLOAD), search: "?y=2024" });
+  assert.equal(h.year(), "2024");
+  h.pick("2025");
+  assert.equal(h.year(), "2025");
+  assert.deepEqual(h.history.at(-1), ["push", "?y=2025"]);
+  h.location.search = "?y=2024";
+  h.on.popstate();
+  assert.equal(h.year(), "2024");
+  assert.equal((await heatmap({ fetch: json(PAYLOAD), search: "?y=1999" })).year(), "2025");
+});
+
+test("heatmap: a damaged saved copy falls back to the built-in snapshot", async () => {
+  for (const raw of ["{not json", "null", JSON.stringify({ t: 1, payload: { total: {} } })]) {
+    assert.match((await heatmap({ fetch: offline, raw })).total(), /<strong>4,520<\/strong>/);
+  }
+});
+
+test("heatmap: a request that hangs is aborted after 9 s and the snapshot is shown", async () => {
+  const hang = (_url, { signal }) => new Promise((_, no) => signal.addEventListener("abort", () => no(new Error("aborted"))));
+  const h = await heatmap({ fetch: hang });
+  assert.equal(h.total(), "");
+  const [abort, ms] = h.timers[0];
+  assert.equal(ms, 9000);
+  abort();
+  await tick();
+  assert.match(h.total(), /<strong>4,520<\/strong>/);
+});
+
+test("heatmap: the first day sits on its weekday row; tooltips name the count and date", async () => {
+  const h = await heatmap({ fetch: json({ total: {}, contributions: [
+    { date: "2025-01-01", count: 0, level: 0 }, { date: "2025-01-02", count: 1, level: 9 }, { date: "2025-01-03", count: 3.7, level: -1 }] }) });
+  const days = [...h.html().matchAll(/class="hm-(blank|cell l\d)"(?: title="([^"]*)")?/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(days, [["blank", undefined], ["blank", undefined], ["blank", undefined], // Jan 1, 2025 is a Wednesday
+    ["cell l0", "No contributions on Jan 1, 2025"], ["cell l4", "1 contribution on Jan 2, 2025"],
+    ["cell l0", "3 contributions on Jan 3, 2025"], ["blank", undefined]]);
+});
+
+test("heatmap: changing <html lang> redraws in that language and keeps the chosen year", async () => {
+  const h = await heatmap({ fetch: json(PAYLOAD), search: "?y=2024" });
+  h.setLang("zh-Hant");
+  assert.match(h.total(), /自 2024 年起共 <strong>8<\/strong> 次貢獻/);
+  assert.equal(h.year(), "2024");
+});
+
+/* analytics: what leaves the browser, and that the off switches work */
+function analytics({ store = {}, dnt = null, beacon = true, refuse = false, storage = true } = {}) {
+  const sent = [], winOn = {}, docOn = {};
+  const take = (url, body) => sent.push(...JSON.parse(body).batch.map((e) => ({ ...e, url })));
+  const denied = () => { throw new Error("denied"); };
+  const localStorage = storage ? { getItem: (k) => store[k] ?? null, setItem: (k, v) => (store[k] = v), removeItem: (k) => delete store[k] }
+    : { getItem: denied, setItem: denied, removeItem: denied };
+  const window = { innerWidth: 390, localStorage, addEventListener: (t, f) => (winOn[t] = f) };
+  const timers = [];
+  const box = { window, URL, setInterval: (f, ms) => timers.push([f, ms]), clearInterval() {}, Blob: class { constructor(p) { this.text = p.join(""); } },
+    location: { pathname: "/blog/", href: ORIGIN + "/blog/?q=private", host: "hectorchan.com" },
+    navigator: { doNotTrack: dnt, ...(beacon && { sendBeacon: (u, b) => !refuse && (take(u, b.text), true) }) },
+    fetch: async (u, o) => take(u, o.body),
+    document: { documentElement: { lang: "en" }, visibilityState: "hidden", addEventListener: (t, f) => (docOn[t] = f) } };
+  Object.defineProperty(box, "DA", { get: () => window.DA });
+  vm.runInNewContext(inline("Dawn Game Analytics"), box);
+  return { sent, store, timers, press: (target) => docOn.click({ target }), DA: window.DA, hide: () => docOn.visibilitychange?.(), leave: () => winOn.pagehide?.(), events: () => sent.map((e) => e.event),
+    click: (href) => docOn.click({ target: { closest: () => ({ href }) } }) };
+}
+
+test("analytics: one visit sends its events to PostHog with a random id and no query string", () => {
+  for (const how of [{}, { beacon: false }, { refuse: true }]) { // no sendBeacon, or a full beacon queue: fetch instead
+    const a = analytics(how);
+    a.hide();
+    assert.deepEqual(a.events(), ["session_start", "pageview"]);
+    assert.equal(a.sent[1].properties.page, "/blog/");
+    assert.equal(a.sent[1].distinct_id, a.store["dawn-anon-id"]);
+    assert.ok(a.sent.every((e) => e.url === "https://us.i.posthog.com/batch/" && e.properties.game === "hectorchan"));
+    assert.doesNotMatch(JSON.stringify(a.sent), /private/);
+  }
+});
+
+test("analytics: Do-Not-Track or a saved opt-out sends nothing and stores no id", () => {
+  for (const over of [{ dnt: "1" }, { store: { "dawn-analytics-off": "1" } }]) {
+    const a = analytics(over);
+    a.click("https://example.com/x");
+    a.hide();
+    a.leave();
+    assert.deepEqual(a.sent, []);
+    assert.equal(a.store["dawn-anon-id"], undefined);
+  }
+});
+
+test("analytics: opting out deletes the id and stops later events", () => {
+  const a = analytics();
+  a.DA.setOptOut(true);
+  const before = a.sent.length;
+  assert.equal(a.events().at(-1), "analytics_optout");
+  a.click("https://example.com/x");
+  a.hide();
+  a.leave();
+  assert.equal(a.sent.length, before);
+  assert.equal(a.store["dawn-anon-id"], undefined);
+  assert.equal(a.store["dawn-analytics-off"], "1");
+});
+
+test("analytics: an outbound click records the host only; same-site clicks and blocked storage are harmless", () => {
+  const a = analytics({ storage: false });
+  a.click("https://example.com/path?token=1");
+  a.click(ORIGIN + "/privacy.html");
+  a.hide();
+  assert.deepEqual(a.sent.filter((e) => e.event === "outbound").map((e) => e.properties.dest), ["example.com"]);
+});
+
+test("analytics: a returning visitor keeps the id and reports whole days since the last visit", () => {
+  const a = analytics({ store: { "dawn-anon-id": "me", "dawn-last-visit": String(Date.now() - 3.5 * 86400000) } });
+  a.hide();
+  assert.deepEqual(a.events(), ["session_start", "return_visit", "pageview"]);
+  assert.equal(a.sent[1].properties.days_since_last, 3);
+  assert.ok(a.sent.every((e) => e.distinct_id === "me" && e.properties.is_returning));
+  assert.ok(Date.now() - Number(a.store["dawn-last-visit"]) < 60000);
+});
+
+test("analytics: the queue goes out every 5 s, or at once at ten events, and nothing is sent twice", () => {
+  const a = analytics();
+  const [flush, ms] = a.timers[0];
+  assert.equal(ms, 5000);
+  flush();
+  flush();
+  assert.equal(a.sent.length, 2);
+  for (let i = 0; i < 9; i++) a.DA.track("x");
+  assert.equal(a.sent.length, 2);
+  a.DA.track("x");
+  assert.equal(a.sent.length, 12);
+});
+
+test("analytics: a click inside a data-cta element records that cta once", () => {
+  const a = analytics();
+  const node = (cta, parentNode) => ({ getAttribute: (k) => (k === "data-cta" ? cta : null), parentNode, closest: () => null });
+  a.press(node(null, node("hero", node("outer", null))));
+  a.hide();
+  assert.deepEqual(a.sent.filter((e) => e.event === "cta_click").map((e) => e.properties.cta_id), ["hero"]);
+});
+
+// KNOWN BUG (2026-12-29): endSession() sets enabled=false before flush(), and flush() returns when not enabled, so leaving
+// the page never sends session_end nor the events still queued (a visit under 5 s is lost). Fix the module, then drop assert.throws.
+test("analytics: leaving the page sends the queued events and session_end (known bug, expected to fail)", () => {
+  assert.throws(() => {
+    const a = analytics();
+    a.leave();
+    assert.deepEqual(a.events(), ["session_start", "pageview", "session_end"]);
+  }, { name: "AssertionError", actual: [] });
 });
 
 /* ---------- light + dark themes (conv-742) ---------- */

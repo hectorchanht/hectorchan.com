@@ -120,6 +120,14 @@ class Main(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("P6 blog/x.html", out)
 
+    # KNOWN BUG (2026-12-29): the repo run skips .git/ only, so an old page inside .claude/worktrees/ (a git-ignored copy, never
+    # shipped) fails the pre-push hook. check_brand_icons.py skips it (SKIP_DIRS). Do the same, then drop this decorator.
+    @unittest.expectedFailure
+    def test_repo_run_ignores_worktree_copies(self):
+        old = '<a href="https://openmusic.hectorchan.com">x</a>'
+        code, out = self.run_main([], pages={".claude/worktrees/old/blog/x.html": old})
+        self.assertEqual(code, 0, out)
+
     def test_bad_usage_exits_2(self):
         self.assertEqual(self.run_main(["--live"])[0], 2)
 
