@@ -1,0 +1,7 @@
+{
+  "name": "hectorchan.com",
+  "private": true,
+  "scripts": {
+    "test": "python3 -B lint/test_dawn_gate.py && python3 -B lint/test_check_projects.py && python3 -B lint/test_check_brand_icons.py && python3 -B lint/test_site_integrity.py && node --test lint/test_site_js.mjs"
+  }
+}
