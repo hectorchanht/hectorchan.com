@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0d12">
+<script data-dawn-theme>try{var t=localStorage.getItem("dawn-theme");if(["dark","light"].indexOf(t)<0){t="dark";}var r=document.documentElement;r.setAttribute("data-theme",t);r.style.colorScheme=({"dark":"dark","light":"light"}[t]||"light");var m=document.querySelector('meta[name="theme-color"]');if(m){var col=({"dark":"#0b0d12","light":"#f7f3ea"}[t]||{"dark":"#0b0d12","light":"#f7f3ea"}["dark"]);if(col)m.setAttribute("content",col);}var fav=({}[t]);if(fav){var l=document.querySelector('link[rel="icon"]');if(l)l.href=fav;}}catch(e){}</script>
 <title>Blog — Hector</title>
 <meta name="description" content="Notes on building in the open.">
 <link rel="canonical" href="https://hectorchan.com/blog/">
@@ -20,7 +22,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css?v=11">
+<link rel="stylesheet" href="/styles.css?v=12">
 <!--dawn-chrome:style-->
 <style data-dawn-chrome="style" data-v="1">
 header.dawn-header[data-dawn-chrome],footer.dawn-footer[data-dawn-chrome]{box-sizing:border-box;display:block;position:relative;width:100%;max-width:none;min-height:0;margin:0;padding:14px var(--dawn-pad,20px);background:var(--dawn-bg,transparent);color:inherit;font:inherit;border:0;flex:none}
@@ -51,10 +53,11 @@ footer.dawn-footer[data-dawn-chrome]{margin-top:48px;padding-top:26px;padding-bo
 <a class="skip-link" href="#main">Skip to content</a>
 
 <!--dawn-chrome:header-->
-<header class="dawn-header dawn-header--fixed" data-dawn-chrome="header" style="--dawn-accent:var(--accent);--dawn-max:calc(1020px - 2 * clamp(1.25rem, 4vw, 2.5rem));--dawn-pad:clamp(1.25rem, 4vw, 2.5rem);--dawn-line:var(--line);--dawn-bg:rgb(11, 13, 18)" id="nav">
+<header class="dawn-header dawn-header--fixed" data-dawn-chrome="header" style="--dawn-accent:var(--accent);--dawn-max:calc(1020px - 2 * clamp(1.25rem, 4vw, 2.5rem));--dawn-pad:clamp(1.25rem, 4vw, 2.5rem);--dawn-line:var(--line);--dawn-bg:var(--bg)" id="nav">
   <div class="dawn-header__inner">
     <a class="dawn-header__brand" href="/" aria-label="Hector Chan home"><span class="brand">H<span class="accent">.</span></span></a>
     <nav class="dawn-header__nav" aria-label="Hector Chan"><a href="/#studio">Studio</a><a href="/#work">Apps</a><a href="/#hackathon">Hackathon</a><a href="/#about">About</a><a href="/blog/">Blog</a><a href="/#contact">Contact</a></nav>
+    <div class="dawn-header__actions"><button class="btn ghost icon-btn theme-btn" id="themeBtn" type="button" aria-label="Switch between light and dark theme" title="Switch between light and dark theme"><svg class="to-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg><svg class="to-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></button></div>
   </div>
 </header>
 <!--/dawn-chrome:header-->
@@ -115,7 +118,7 @@ footer.dawn-footer[data-dawn-chrome]{margin-top:48px;padding-top:26px;padding-bo
 </main>
 
 <!--dawn-chrome:footer-->
-<footer class="dawn-footer" data-dawn-chrome="footer" style="--dawn-accent:var(--accent);--dawn-max:calc(1020px - 2 * clamp(1.25rem, 4vw, 2.5rem));--dawn-pad:clamp(1.25rem, 4vw, 2.5rem);--dawn-line:var(--line);--dawn-bg:rgb(11, 13, 18)">
+<footer class="dawn-footer" data-dawn-chrome="footer" style="--dawn-accent:var(--accent);--dawn-max:calc(1020px - 2 * clamp(1.25rem, 4vw, 2.5rem));--dawn-pad:clamp(1.25rem, 4vw, 2.5rem);--dawn-line:var(--line);--dawn-bg:var(--bg)">
   <div class="dawn-footer__inner">
     <p class="dawn-footer__product">&copy; 2026 Hector &middot; hectorchan.com</p>
     <nav class="dawn-footer__links" aria-label="Hector Chan"><a href="/privacy.html">Privacy</a><a href="/admin/">Console</a></nav>
@@ -353,5 +356,6 @@ footer.dawn-footer[data-dawn-chrome]{margin-top:48px;padding-top:26px;padding-bo
 })();
 </script>
 
+<script type="module" src="/theme.js?v=1"></script>
 </body>
 </html>

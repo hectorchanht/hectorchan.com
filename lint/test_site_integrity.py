@@ -113,9 +113,10 @@ class Site(unittest.TestCase):
     def test_unselected_language_button_has_a_visible_fill(self):
         css = (ROOT / "styles.css").read_text(encoding="utf-8")
         body = re.search(r"\.lang-switch button \{([^}]*)\}", css).group(1)
-        alpha = re.search(r"background:\s*rgba\(255, 255, 255, ([\d.]+)\)", body)
-        self.assertTrue(alpha, body)
-        self.assertGreaterEqual(float(alpha.group(1)), 0.1)
+        self.assertRegex(body, r"background:\s*var\(--fill\)")
+        fills = re.findall(r"--fill:\s*rgba\([^)]*,\s*([\d.]+)\)", css)
+        self.assertEqual(len(fills), 2, "one --fill per theme")
+        self.assertGreaterEqual(min(map(float, fills)), 0.1)
 
     # conv-411: installable icons sit on solid black, and the maskable icon has its own file (smaller art, safe zone).
     def test_icons_have_a_black_surround(self):
@@ -179,7 +180,7 @@ class Site(unittest.TestCase):
 
     # styles.css / app.js are cached for hours: every page must ask for the same version.
     def test_one_cache_buster_per_asset(self):
-        for asset in ("styles.css", "app.js"):
+        for asset in ("styles.css", "app.js", "theme.js"):
             seen = {v for p in PAGES for v in re.findall(rf"/{re.escape(asset)}(\?v=\d+)?\"", p.read_text(encoding="utf-8"))}
             self.assertEqual(len(seen), 1, f"{asset}: {seen}")
 

@@ -3,7 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
 
 const src = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 const tick = () => new Promise((r) => setImmediate(r));
@@ -191,4 +192,84 @@ test("app: menu toggles, and Escape closes it and returns focus", () => {
   assert.equal(p.navLinks.classList.contains("open"), false);
   assert.equal(p.menuBtn.getAttribute("aria-expanded"), "false");
   assert.equal(p.menuBtn.focused, true);
+});
+
+/* ---------- light + dark themes (conv-742) ---------- */
+const VENDOR = "assets/vendor/dawn-theme-0.2.0/index.js";
+const PAGES = [".", "blog", "admin"].flatMap((d) => readdirSync(new URL("../" + d, import.meta.url))
+  .filter((f) => f.endsWith(".html")).map((f) => (d === "." ? f : d + "/" + f)));
+const lib = await import("../" + VENDOR);
+// theme.js imports by site path, which node cannot resolve: point it at the same file on disk
+const themeJs = () => import("data:text/javascript," + encodeURIComponent(
+  src("theme.js").replace("/" + VENDOR, new URL("../" + VENDOR, import.meta.url).href) + "\n//" + Math.random()));
+
+const tokens = (selector) => {
+  const css = src("styles.css"), at = css.indexOf("\n" + selector + " {");
+  assert.notEqual(at, -1, selector);
+  return Object.fromEntries([...css.slice(at, css.indexOf("}", at)).matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]));
+};
+const DARK = tokens(":root"), LIGHT = { ...DARK, ...tokens('[data-theme="light"]') };
+const lum = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+
+test("theme: every text token is at least 4.5:1 on every surface, in both themes", () => {
+  for (const [name, t] of [["dark", DARK], ["light", LIGHT]]) {
+    for (const bg of ["--bg", "--surface", "--surface-2"]) for (const fg of ["--text", "--muted", "--faint", "--accent", "--prose"])
+      assert.ok(contrast(t[fg], t[bg]) >= 4.5, `${name} ${fg} on ${bg}: ${contrast(t[fg], t[bg]).toFixed(2)}`);
+    // the shared footer draws its legal line in the text colour at 60%
+    const mix = "#" + [1, 3, 5].map((i) => Math.round(parseInt(t["--text"].slice(i, i + 2), 16) * 0.6 + parseInt(t["--bg"].slice(i, i + 2), 16) * 0.4).toString(16).padStart(2, "0")).join("");
+    assert.ok(contrast(mix, t["--bg"]) >= 4.5, `${name} footer legal: ${contrast(mix, t["--bg"]).toFixed(2)}`);
+    assert.ok(contrast(t["--on-accent"], t["--accent-fill"]) >= 4.5, name);
+  }
+});
+
+test("theme: light surfaces are cream, never pure white; the vendored switch is the published file", () => {
+  for (const bg of ["--bg", "--surface", "--surface-2"]) {
+    assert.ok(lum(LIGHT[bg]) > 0.8, bg);
+    assert.notEqual(LIGHT[bg].toLowerCase(), "#ffffff");
+  }
+  assert.equal(createHash("sha256").update(src(VENDOR)).digest("hex"), "642961ac92fd6431155483986ea171e4dad9301889583b1884821da672e7026a");
+});
+
+test("theme: every page runs the shared init script before the stylesheet, has the switch, and keeps no colours of its own", async () => {
+  const { THEME } = await themeJs();
+  assert.deepEqual(THEME.colors, { dark: DARK["--bg"], light: LIGHT["--bg"] });
+  const init = `<script data-dawn-theme>${lib.themeInitScript(THEME)}</script>`;
+  assert.ok(PAGES.length > 10);
+  for (const p of PAGES) {
+    const html = src(p), at = html.indexOf(init);
+    assert.ok(at > html.indexOf('<meta name="theme-color"') && at < html.indexOf('rel="stylesheet"'), `${p}: init script`);
+    assert.equal(html.split('id="themeBtn"').length, 2, `${p}: switch`);
+    assert.match(html, /<script type="module" src="\/theme\.js\?v=\d+"><\/script>/, p);
+    for (const [, css] of html.matchAll(/<style(?![^>]*data-dawn-chrome)[^>]*>([\s\S]*?)<\/style>/g))
+      assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(/i, `${p}: use the tokens of styles.css`);
+  }
+});
+
+test("theme: first visit is dark, a saved choice wins, the switch flips and saves, another tab follows", async () => {
+  const run = async (saved) => {
+    const store = new Map(saved ? [["dawn-theme", saved]] : []), root = el(), meta = el(), btn = el(), win = {};
+    const localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+    const document = { documentElement: root, querySelector: (q) => (q.includes("theme-color") ? meta : null),
+      getElementById: (id) => (id === "themeBtn" ? btn : null) };
+    const window = { localStorage, addEventListener: (t, f) => (win[t] = f) };
+    vm.runInNewContext(src("index.html").match(/<script data-dawn-theme>([\s\S]*?)<\/script>/)[1], { document, localStorage, window });
+    Object.assign(globalThis, { document, window });
+    await themeJs(); // its handlers read these globals until the next run
+    return { store, btn, win, theme: () => root.getAttribute("data-theme"), chrome: () => meta.getAttribute("content") };
+  };
+  assert.equal((await run()).theme(), "dark");
+  assert.equal((await run("nonsense")).theme(), "dark");
+  const t = await run("light");
+  assert.equal(t.theme(), "light");
+  assert.equal(t.chrome(), LIGHT["--bg"]);
+  t.btn.on.click();
+  assert.equal(t.theme(), "dark");
+  assert.equal(t.store.get("dawn-theme"), "dark");
+  t.win.storage({ key: "dawn-theme", newValue: "light" });
+  assert.equal(t.theme(), "light");
+  delete globalThis.document; delete globalThis.window;
 });
